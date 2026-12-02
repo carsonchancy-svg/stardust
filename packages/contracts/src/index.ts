@@ -88,3 +88,4 @@ export * from "./storageManagement.ts";
 export * from "./storageTidy.ts";
 
 export * from "./sidebarCategories.ts";
+export * from "./botWorkbench.ts";

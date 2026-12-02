@@ -7,6 +7,7 @@ import { useMemoryProposalNotification } from "../settings/useMemoryProposalNoti
 
 import {
   ArrowLeftIcon,
+  BotIcon,
   ChartNoAxesColumnIcon,
   SettingsIcon,
   EllipsisIcon,
@@ -295,6 +296,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
     }
     void navigate({ to: "/usage" });
   };
+  const handleBotsClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/bots" });
+  };
   const handleBackClick = () => {
     closeMobileSidebar();
     void navigateToMainApp();
@@ -331,6 +336,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
               onClick={handleIssuesClick}
             />
           ) : null}
+          <SidebarUtilityItem
+            icon={<BotIcon />}
+            label={gt("Bot Workbench")}
+            onClick={handleBotsClick}
+          />
           <SidebarUtilityItem
             icon={<ChartNoAxesColumnIcon />}
             label={gt("Usage")}

@@ -7,6 +7,9 @@ import {
   withI18nMessage,
 } from "../errors/translatable.ts";
 import {
+  type BotMessage,
+  type BotWorkbenchSnapshot,
+  type BotWorkbenchStreamEvent,
   type DesktopUpdateChannel,
   type EnvironmentId,
   type ProviderInstanceId,
@@ -1484,6 +1487,147 @@ export function createServerEnvironmentAtoms<R, E>(
         ),
       ),
   });
+  interface BotWorkbenchLiveState {
+    readonly snapshot: BotWorkbenchSnapshot;
+    readonly liveMessagesByRoom: Readonly<Record<string, ReadonlyArray<BotMessage>>>;
+  }
+  const upsertById = <T extends { readonly id: string }>(
+    list: ReadonlyArray<T>,
+    item: T,
+  ): ReadonlyArray<T> => {
+    const idx = list.findIndex((existing) => existing.id === item.id);
+    if (idx === -1) return [...list, item];
+    const copy = [...list];
+    copy[idx] = item;
+    return copy;
+  };
+  const applyBotStreamEvent = (
+    current: BotWorkbenchLiveState | undefined,
+    event: BotWorkbenchStreamEvent,
+  ): BotWorkbenchLiveState | undefined => {
+    if (event.type === "snapshot") {
+      return {
+        snapshot: event.snapshot,
+        liveMessagesByRoom: current?.liveMessagesByRoom ?? {},
+      };
+    }
+    if (!current) return undefined;
+    const { snapshot, liveMessagesByRoom } = current;
+    switch (event.type) {
+      case "bot.upserted":
+        return {
+          ...current,
+          snapshot: { ...snapshot, bots: upsertById(snapshot.bots, event.bot) },
+        };
+      case "bot.deleted":
+        return {
+          ...current,
+          snapshot: { ...snapshot, bots: snapshot.bots.filter((b) => b.id !== event.botId) },
+        };
+      case "room.upserted":
+        return {
+          ...current,
+          snapshot: { ...snapshot, rooms: upsertById(snapshot.rooms, event.room) },
+        };
+      case "room.deleted": {
+        const nextMessages = { ...liveMessagesByRoom };
+        delete nextMessages[event.roomId];
+        return {
+          snapshot: {
+            ...snapshot,
+            rooms: snapshot.rooms.filter((r) => r.id !== event.roomId),
+            goals: snapshot.goals.filter((g) => g.roomId !== event.roomId),
+            routines: snapshot.routines.filter((r) => r.roomId !== event.roomId),
+          },
+          liveMessagesByRoom: nextMessages,
+        };
+      }
+      case "message.upserted": {
+        const MAX_MESSAGES_PER_ROOM = 120;
+        const MAX_CACHED_ROOMS = 16;
+        const prev = liveMessagesByRoom[event.message.roomId] ?? [];
+        const updated = upsertById(prev, event.message);
+        const bounded =
+          updated.length > MAX_MESSAGES_PER_ROOM
+            ? updated.slice(updated.length - MAX_MESSAGES_PER_ROOM)
+            : updated;
+        const nextMessages: Record<string, ReadonlyArray<BotMessage>> = {
+          ...liveMessagesByRoom,
+          [event.message.roomId]: bounded,
+        };
+        const roomKeys = Object.keys(nextMessages);
+        if (roomKeys.length > MAX_CACHED_ROOMS) {
+          for (const staleKey of roomKeys.slice(0, roomKeys.length - MAX_CACHED_ROOMS)) {
+            if (staleKey !== event.message.roomId) {
+              delete nextMessages[staleKey];
+            }
+          }
+        }
+        return {
+          ...current,
+          liveMessagesByRoom: nextMessages,
+        };
+      }
+      case "memory.upserted":
+        return {
+          ...current,
+          snapshot: { ...snapshot, memories: upsertById(snapshot.memories, event.memory) },
+        };
+      case "memory.deleted":
+        return {
+          ...current,
+          snapshot: {
+            ...snapshot,
+            memories: snapshot.memories.filter((m) => m.id !== event.memoryId),
+          },
+        };
+      case "goal.upserted":
+        return {
+          ...current,
+          snapshot: { ...snapshot, goals: upsertById(snapshot.goals, event.goal) },
+        };
+      case "goal.deleted":
+        return {
+          ...current,
+          snapshot: { ...snapshot, goals: snapshot.goals.filter((g) => g.id !== event.goalId) },
+        };
+      case "routine.upserted":
+        return {
+          ...current,
+          snapshot: { ...snapshot, routines: upsertById(snapshot.routines, event.routine) },
+        };
+      case "routine.deleted":
+        return {
+          ...current,
+          snapshot: {
+            ...snapshot,
+            routines: snapshot.routines.filter((r) => r.id !== event.routineId),
+          },
+        };
+      case "room.activity": {
+        const set = new Set(snapshot.activeRoomIds);
+        if (event.active) set.add(event.roomId);
+        else set.delete(event.roomId);
+        return {
+          ...current,
+          snapshot: { ...snapshot, activeRoomIds: Array.from(set) },
+        };
+      }
+    }
+  };
+  const botsLive = createEnvironmentSubscriptionAtomFamily(runtime, {
+    label: "environment-data:server:bots:live",
+    subscribe: (input: EnvironmentRpcInput<typeof WS_METHODS.botsSubscribe>) =>
+      subscribe(WS_METHODS.botsSubscribe, input).pipe(
+        Stream.mapAccum(
+          (): BotWorkbenchLiveState | undefined => undefined,
+          (state, event) => {
+            const next = applyBotStreamEvent(state, event);
+            return next ? ([next, [next]] as const) : ([state, []] as const);
+          },
+        ),
+      ),
+  });
   const liveWorkflowSnapshot = (environmentId: EnvironmentId) => {
     const live = workflowsLive({ environmentId, input: {} });
     return (get: Atom.AtomContext) => Option.getOrUndefined(AsyncResult.value(get(live)));
@@ -1707,6 +1851,11 @@ export function createServerEnvironmentAtoms<R, E>(
     }),
     workflowsLive,
     workflowsLiveAcross,
+    botsLive,
+    botsGetMessages: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:bots:messages",
+      tag: WS_METHODS.botsGetMessages,
+    }),
     workflowRun: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:workflows:run",
       tag: WS_METHODS.workflowsGet,
@@ -2069,6 +2218,62 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.workflowsDeleteDefinition,
       scheduler: workflowDefinitionScheduler,
       concurrency: workflowDefinitionConcurrency,
+    }),
+    botsUpsertBot: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:upsert-bot",
+      tag: WS_METHODS.botsUpsertBot,
+    }),
+    botsDeleteBot: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:delete-bot",
+      tag: WS_METHODS.botsDeleteBot,
+    }),
+    botsUpsertRoom: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:upsert-room",
+      tag: WS_METHODS.botsUpsertRoom,
+    }),
+    botsDeleteRoom: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:delete-room",
+      tag: WS_METHODS.botsDeleteRoom,
+    }),
+    botsSendMessage: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:send-message",
+      tag: WS_METHODS.botsSendMessage,
+    }),
+    botsStopRoom: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:stop-room",
+      tag: WS_METHODS.botsStopRoom,
+    }),
+    botsUpsertMemory: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:upsert-memory",
+      tag: WS_METHODS.botsUpsertMemory,
+    }),
+    botsDeleteMemory: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:delete-memory",
+      tag: WS_METHODS.botsDeleteMemory,
+    }),
+    botsUpsertGoal: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:upsert-goal",
+      tag: WS_METHODS.botsUpsertGoal,
+    }),
+    botsDeleteGoal: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:delete-goal",
+      tag: WS_METHODS.botsDeleteGoal,
+    }),
+    botsUpsertRoutine: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:upsert-routine",
+      tag: WS_METHODS.botsUpsertRoutine,
+    }),
+    botsDeleteRoutine: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:delete-routine",
+      tag: WS_METHODS.botsDeleteRoutine,
+    }),
+    botsRunRoutineNow: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:run-routine-now",
+      tag: WS_METHODS.botsRunRoutineNow,
+    }),
+    botsApplyTemplate: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:apply-template",
+      tag: WS_METHODS.botsApplyTemplate,
     }),
     createGuestShare: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:guest-share:create",

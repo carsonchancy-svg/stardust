@@ -18,6 +18,8 @@ import {
 import * as Predicate from "effect/Predicate";
 import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
 import { cursorClient } from "@t3tools/provider-cursor/client";
+import { deepseekClient } from "@t3tools/provider-deepseek/client";
+import { resolveDeepSeekBaseUrl } from "@t3tools/provider-deepseek/server";
 import { grokClient } from "@t3tools/provider-grok/client";
 import { kiroClient } from "@t3tools/provider-kiro/client";
 import { museClient } from "@t3tools/provider-muse/client";
@@ -38,6 +40,7 @@ const providerSecretFields = new Map([
   ["antigravity", secretSettingsFields(AntigravitySettings)],
   ...[
     cursorClient,
+    deepseekClient,
     grokClient,
     kiroClient,
     museClient,
@@ -304,9 +307,34 @@ const destination = (url: unknown) => {
   return parsed.href;
 };
 
-/** Per provider driver, the config field holding a secret and the one naming where it is sent. */
-const providerSecretDestinations = new Map<string, readonly [secret: string, url: string]>([
+type SecretDestinationBinding =
+  | readonly [secret: string, url: string]
+  | {
+      readonly secret: string;
+      readonly destination: (config: Readonly<Record<string, unknown>>) => unknown;
+    };
+
+/** Per provider driver, the config field holding a secret and how to resolve its endpoint. */
+const providerSecretDestinations = new Map<string, SecretDestinationBinding>([
   [openCodeClient.driverKind, ["serverPassword", "serverUrl"]],
+  [
+    deepseekClient.driverKind,
+    {
+      secret: "apiKey",
+      destination: (config) =>
+        resolveDeepSeekBaseUrl({
+          preset:
+            config.preset === "deepseek" ||
+            config.preset === "xai-grok" ||
+            config.preset === "openrouter" ||
+            config.preset === "ollama" ||
+            config.preset === "custom"
+              ? config.preset
+              : "deepseek",
+          baseUrl: typeof config.baseUrl === "string" ? config.baseUrl : "",
+        }),
+    },
+  ],
 ]);
 
 /**
@@ -327,12 +355,14 @@ export function withoutRedirectedSecrets(
     entry: T,
     previous: object | null | undefined,
     secret: string,
-    url: string,
+    resolveUrl: string | ((config: Readonly<Record<string, unknown>>) => unknown),
   ): T => {
     if (previous === null || previous === undefined) return entry;
     const fields = entry as Readonly<Record<string, unknown>>;
     const saved = previous as Readonly<Record<string, unknown>>;
-    return destination(saved[url]) !== destination(fields[url]) &&
+    const previousUrl = typeof resolveUrl === "string" ? saved[resolveUrl] : resolveUrl(saved);
+    const nextUrl = typeof resolveUrl === "string" ? fields[resolveUrl] : resolveUrl(fields);
+    return destination(previousUrl) !== destination(nextUrl) &&
       kept(fields[secret], saved[secret])
       ? { ...entry, [secret]: "" }
       : entry;
@@ -342,15 +372,21 @@ export function withoutRedirectedSecrets(
     ...next,
     providerInstances: Object.fromEntries(
       Object.entries(next.providerInstances).map(([instanceId, instance]) => {
-        const fields = providerSecretDestinations.get(instance.driver);
+        const binding = providerSecretDestinations.get(instance.driver);
         const previous = current.providerInstances[instanceId as ProviderInstanceId];
         return [
           instanceId,
-          fields !== undefined &&
+          binding !== undefined &&
           previous?.driver === instance.driver &&
           Predicate.isObject(instance.config) &&
           Predicate.isObject(previous.config)
-            ? { ...instance, config: rebound(instance.config, previous.config, ...fields) }
+            ? {
+                ...instance,
+                config:
+                  "secret" in binding
+                    ? rebound(instance.config, previous.config, binding.secret, binding.destination)
+                    : rebound(instance.config, previous.config, binding[0], binding[1]),
+              }
             : instance,
         ];
       }),

@@ -465,6 +465,33 @@ import {
   WorkflowRunsSubscribeInput,
 } from "./workflow.ts";
 import {
+  BotApplyTemplateInput,
+  BotDeleteInput,
+  BotGoal,
+  BotGoalDeleteInput,
+  BotGoalUpsertInput,
+  BotMemoryDeleteInput,
+  BotMemoryEntry,
+  BotMemoryUpsertInput,
+  BotMessage,
+  BotProfile,
+  BotRoom,
+  BotRoomDeleteInput,
+  BotRoomMessagesInput,
+  BotRoomMessagesResult,
+  BotRoomUpsertInput,
+  BotRoutine,
+  BotRoutineDeleteInput,
+  BotRoutineRunNowInput,
+  BotRoutineUpsertInput,
+  BotSendMessageInput,
+  BotStopRoomInput,
+  BotUpsertInput,
+  BotWorkbenchError,
+  BotWorkbenchSnapshot,
+  BotWorkbenchStreamEvent,
+} from "./botWorkbench.ts";
+import {
   ScheduledTaskDeleteInput,
   ScheduledTaskDeleteResult,
   ScheduledTaskError,
@@ -680,6 +707,24 @@ export const WS_METHODS = {
   workflowsGetDefinition: "workflows.getDefinition",
   workflowsSaveDefinition: "workflows.saveDefinition",
   workflowsDeleteDefinition: "workflows.deleteDefinition",
+
+  botsSubscribe: "bots.subscribe",
+  botsGetSnapshot: "bots.getSnapshot",
+  botsUpsertBot: "bots.upsertBot",
+  botsDeleteBot: "bots.deleteBot",
+  botsUpsertRoom: "bots.upsertRoom",
+  botsDeleteRoom: "bots.deleteRoom",
+  botsGetMessages: "bots.getMessages",
+  botsSendMessage: "bots.sendMessage",
+  botsStopRoom: "bots.stopRoom",
+  botsUpsertMemory: "bots.upsertMemory",
+  botsDeleteMemory: "bots.deleteMemory",
+  botsUpsertGoal: "bots.upsertGoal",
+  botsDeleteGoal: "bots.deleteGoal",
+  botsUpsertRoutine: "bots.upsertRoutine",
+  botsDeleteRoutine: "bots.deleteRoutine",
+  botsRunRoutineNow: "bots.runRoutineNow",
+  botsApplyTemplate: "bots.applyTemplate",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2469,6 +2514,103 @@ const WsWorkflowsDeleteDefinitionRpc = Rpc.make(WS_METHODS.workflowsDeleteDefini
   error: EnvironmentAuthorizationError,
 });
 
+const WsBotsSubscribeRpc = Rpc.make(WS_METHODS.botsSubscribe, {
+  payload: Schema.Struct({}),
+  success: BotWorkbenchStreamEvent,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsBotsGetSnapshotRpc = Rpc.make(WS_METHODS.botsGetSnapshot, {
+  payload: Schema.Struct({}),
+  success: BotWorkbenchSnapshot,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsUpsertBotRpc = Rpc.make(WS_METHODS.botsUpsertBot, {
+  payload: BotUpsertInput,
+  success: BotProfile,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsDeleteBotRpc = Rpc.make(WS_METHODS.botsDeleteBot, {
+  payload: BotDeleteInput,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsUpsertRoomRpc = Rpc.make(WS_METHODS.botsUpsertRoom, {
+  payload: BotRoomUpsertInput,
+  success: BotRoom,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsDeleteRoomRpc = Rpc.make(WS_METHODS.botsDeleteRoom, {
+  payload: BotRoomDeleteInput,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsGetMessagesRpc = Rpc.make(WS_METHODS.botsGetMessages, {
+  payload: BotRoomMessagesInput,
+  success: BotRoomMessagesResult,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsSendMessageRpc = Rpc.make(WS_METHODS.botsSendMessage, {
+  payload: BotSendMessageInput,
+  success: BotMessage,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsStopRoomRpc = Rpc.make(WS_METHODS.botsStopRoom, {
+  payload: BotStopRoomInput,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsUpsertMemoryRpc = Rpc.make(WS_METHODS.botsUpsertMemory, {
+  payload: BotMemoryUpsertInput,
+  success: BotMemoryEntry,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsDeleteMemoryRpc = Rpc.make(WS_METHODS.botsDeleteMemory, {
+  payload: BotMemoryDeleteInput,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsUpsertGoalRpc = Rpc.make(WS_METHODS.botsUpsertGoal, {
+  payload: BotGoalUpsertInput,
+  success: BotGoal,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsDeleteGoalRpc = Rpc.make(WS_METHODS.botsDeleteGoal, {
+  payload: BotGoalDeleteInput,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsUpsertRoutineRpc = Rpc.make(WS_METHODS.botsUpsertRoutine, {
+  payload: BotRoutineUpsertInput,
+  success: BotRoutine,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsDeleteRoutineRpc = Rpc.make(WS_METHODS.botsDeleteRoutine, {
+  payload: BotRoutineDeleteInput,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsRunRoutineNowRpc = Rpc.make(WS_METHODS.botsRunRoutineNow, {
+  payload: BotRoutineRunNowInput,
+  success: BotRoutine,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsApplyTemplateRpc = Rpc.make(WS_METHODS.botsApplyTemplate, {
+  payload: BotApplyTemplateInput,
+  success: BotWorkbenchSnapshot,
+  error: Schema.Union([BotWorkbenchError, EnvironmentAuthorizationError]),
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -2661,6 +2803,23 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsGetDefinitionRpc,
   WsWorkflowsSaveDefinitionRpc,
   WsWorkflowsDeleteDefinitionRpc,
+  WsBotsSubscribeRpc,
+  WsBotsGetSnapshotRpc,
+  WsBotsUpsertBotRpc,
+  WsBotsDeleteBotRpc,
+  WsBotsUpsertRoomRpc,
+  WsBotsDeleteRoomRpc,
+  WsBotsGetMessagesRpc,
+  WsBotsSendMessageRpc,
+  WsBotsStopRoomRpc,
+  WsBotsUpsertMemoryRpc,
+  WsBotsDeleteMemoryRpc,
+  WsBotsUpsertGoalRpc,
+  WsBotsDeleteGoalRpc,
+  WsBotsUpsertRoutineRpc,
+  WsBotsDeleteRoutineRpc,
+  WsBotsRunRoutineNowRpc,
+  WsBotsApplyTemplateRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,

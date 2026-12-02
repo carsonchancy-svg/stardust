@@ -103,6 +103,7 @@ import {
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
+  BotIcon,
   WorkflowIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
@@ -1913,6 +1914,17 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:bots",
+    searchTerms: ["bots", "bot", "dsbot", "grokbot", "mausbot", "group", "team", "workbench"],
+    title: gt("Open Bot Workbench"),
+    icon: <BotIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/bots" });
+    },
+  });
 
   actionItems.push({
     kind: "action",
