@@ -237,7 +237,11 @@ import {
   ThreadStatusPill,
 } from "./LegacySidebar.logic";
 import { sortThreads, getThreadSortTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+import {
+  SidebarBotWorkbenchNavItem,
+  SidebarChromeFooter,
+  SidebarChromeHeader,
+} from "./sidebar/SidebarChrome";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { useIsMobile } from "~/hooks/useMediaQuery";
@@ -3694,6 +3698,7 @@ const SidebarProjectsContent = memo(function SidebarProjectsContent(
                 <SquarePenIcon />
               </SidebarMenuButton>
             </SidebarMenuItem>
+            <SidebarBotWorkbenchNavItem />
           </SidebarMenu>
         </SidebarGroup>
       }

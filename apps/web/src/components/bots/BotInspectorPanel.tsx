@@ -10,6 +10,7 @@ import {
   type ModelSelection,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { remainingPercent } from "@t3tools/shared/usageLimits";
 import {
   BrainIcon,
   CalendarClockIcon,
@@ -124,13 +125,19 @@ export function BotInspectorPanel({
 
   const modelOptions = providers
     .filter((p) => p.enabled)
-    .flatMap((p) =>
-      p.models.map((m) => ({
-        key: `${p.instanceId}::${m.slug}`,
-        label: `${p.displayName ?? p.instanceId} · ${m.name}`,
-        selection: { instanceId: p.instanceId, model: m.slug } satisfies ModelSelection,
-      })),
-    );
+    .flatMap((p) => {
+      const windows = p.usageLimits?.windows ?? [];
+      const primaryWindow = windows.find((w) => w.kind === "weekly") ?? windows[0];
+      const pct = primaryWindow ? remainingPercent(primaryWindow) : null;
+      return p.models.map((m) => {
+        const baseLabel = `${p.displayName ?? p.instanceId} · ${m.name}`;
+        return {
+          key: `${p.instanceId}::${m.slug}`,
+          label: pct !== null ? t("{label} ({percent}% left)", { label: baseLabel, percent: pct }) : baseLabel,
+          selection: { instanceId: p.instanceId, model: m.slug } satisfies ModelSelection,
+        };
+      });
+    });
 
   const visibleMemories = memories.filter((entry) => {
     if (entry.scope.kind === "team") return true;
@@ -210,7 +217,9 @@ export function BotInspectorPanel({
                   onChange={(e) => setBotModelKey(e.target.value)}
                 >
                   <option value="auto">
-                    {t("Auto-pick ready provider (prefers DeepSeek / API)")}
+                    {t(
+                      "Auto-pick ready Stardust subscription or API (GPT / Antigravity / Claude / DeepSeek)",
+                    )}
                   </option>
                   {modelOptions.map((opt) => (
                     <option key={opt.key} value={opt.key}>

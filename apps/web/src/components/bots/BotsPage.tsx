@@ -23,11 +23,13 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { isElectron } from "../../env";
 import { useUiText } from "../../i18n/useUiText";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -327,15 +329,21 @@ export function BotsPage() {
 
   return (
     <SidebarInset className="flex h-dvh flex-col overflow-hidden">
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
-        <div className="flex items-center gap-2.5">
-          <BotIcon className="size-4 text-primary" />
-          <h1 className="text-sm font-semibold text-foreground">{t("Stardust Bot Workbench")}</h1>
-          <Badge size="sm" variant="secondary">
-            {t("Persistent Bots · Multi-Bot Groups · DeepSeek / Grok / Local Agents")}
+      <WorkspacePageHeader
+        electron={isElectron}
+        className="justify-between border-b border-border"
+        showQuota
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <BotIcon className="size-4 shrink-0 text-primary" />
+          <h1 className="truncate text-sm font-semibold text-foreground">
+            {t("Stardust Bot Workbench")}
+          </h1>
+          <Badge size="sm" variant="secondary" className="hidden 2xl:inline-flex">
+            {t("Shared with Stardust")}
           </Badge>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <Button size="sm" variant="ghost" onClick={() => setTemplatesOpen(true)}>
             <LayoutTemplateIcon className="mr-1 size-3.5" />
             {t("Templates")}
@@ -357,7 +365,7 @@ export function BotsPage() {
             <PanelRightIcon className="size-4" />
           </Button>
         </div>
-      </header>
+      </WorkspacePageHeader>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <aside className="flex h-full w-72 shrink-0 flex-col border-r border-border bg-card/40">
@@ -469,11 +477,11 @@ export function BotsPage() {
             <Button
               size="xs"
               variant="outline"
-              className="w-full justify-start"
+              className="w-full justify-start overflow-hidden"
               onClick={() => void navigate({ to: "/settings/providers" })}
             >
-              <SettingsIcon className="mr-1.5 size-3.5" />
-              {t("Configure DeepSeek / Grok / API Keys")}
+              <SettingsIcon className="mr-1.5 size-3.5 shrink-0" />
+              <span className="truncate">{t("Subscriptions & APIs")}</span>
             </Button>
           </div>
         </aside>

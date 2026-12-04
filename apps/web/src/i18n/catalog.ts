@@ -10546,4 +10546,27 @@ export const zhCN: Readonly<Record<string, string>> = {
   "Windows Release Squad": "Windows 发版攻坚群",
   "Design, coding, Codex review, and Windows packaging": "功能设计、编码、Codex 审核与 Windows 打包",
   "e.g. G:\\workspace": "例如：G:\\workspace",
+  "Bot Workbench": "Bot 工坊",
+  "DS / Grok": "DS / Grok",
+  "Manage Subscriptions & APIs (GPT / Antigravity / DeepSeek)":
+    "订阅与模型管理（GPT / 反重力 / DS）",
+  "Subscriptions & APIs": "订阅与模型管理",
+  "Auto-pick ready Stardust subscription or API (GPT / Antigravity / Claude / DeepSeek)":
+    "自动使用星尘已就绪订阅或模型（GPT / 反重力 / Claude / DeepSeek，无需另接 API）",
+  "Share your Stardust subscriptions (GPT/Codex, Antigravity, Claude) or bind DeepSeek / Grok API":
+    "直接复用星尘已登录的 GPT/Codex、反重力、Claude 订阅额度，或绑定 DeepSeek / Grok API",
+  "Quota {percent}%": "余量 {percent}%",
+  "{label} ({percent}% left)": "{label}（剩余 {percent}%）",
+  "Subscription quota": "当前绑定订阅余量",
+  "Shared with Stardust": "与星尘共用订阅额度",
+  "View full quota": "查看完整额度",
+  "Subscription Quotas": "接入订阅额度",
+  "Refresh quotas": "刷新额度",
+  "Ready": "已就绪",
+  "Not signed in": "未登录",
+  "API Key needed": "待配密钥",
+  "Not connected": "未连接",
+  "Needs attention": "需检查",
+  "No subscriptions connected yet": "尚未接入订阅或模型，点击右侧配置",
+  "{percent}% left": "剩余 {percent}%",
 };

@@ -7,6 +7,7 @@ import {
   type ModelSelection,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { remainingPercent } from "@t3tools/shared/usageLimits";
 import { LayoutTemplateIcon, UsersIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -53,13 +54,22 @@ export function CreateBotModal({
 
   const modelOptions = providers
     .filter((p) => p.enabled)
-    .flatMap((p) =>
-      p.models.map((m) => ({
-        key: `${p.instanceId}::${m.slug}`,
-        label: `${p.displayName ?? p.instanceId} · ${m.name}`,
-        selection: { instanceId: p.instanceId, model: m.slug } satisfies ModelSelection,
-      })),
-    );
+    .flatMap((p) => {
+      const windows = p.usageLimits?.windows ?? [];
+      const primaryWindow = windows.find((w) => w.kind === "weekly") ?? windows[0];
+      const pct = primaryWindow ? remainingPercent(primaryWindow) : null;
+      return p.models.map((m) => {
+        const baseLabel = `${p.displayName ?? p.instanceId} · ${m.name}`;
+        return {
+          key: `${p.instanceId}::${m.slug}`,
+          label:
+            pct !== null
+              ? t("{label} ({percent}% left)", { label: baseLabel, percent: pct })
+              : baseLabel,
+          selection: { instanceId: p.instanceId, model: m.slug } satisfies ModelSelection,
+        };
+      });
+    });
 
   const handleSubmit = async () => {
     const cleanSlug = slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
@@ -104,7 +114,9 @@ export function CreateBotModal({
               {t("Create Persistent Bot")}
             </h3>
             <p className="text-xs text-muted-foreground">
-              {t("Bind DeepSeek / Grok API or any local agent (Codex / Claude / Antigravity)")}
+              {t(
+                "Share your Stardust subscriptions (GPT/Codex, Antigravity, Claude) or bind DeepSeek / Grok API",
+              )}
             </p>
           </div>
           <Button size="icon" variant="ghost" onClick={onClose}>
@@ -173,7 +185,9 @@ export function CreateBotModal({
               onChange={(e) => setModelKey(e.target.value)}
             >
               <option value="auto">
-                {t("Auto-pick ready provider (prefers DeepSeek / API)")}
+                {t(
+                  "Auto-pick ready Stardust subscription or API (GPT / Antigravity / Claude / DeepSeek)",
+                )}
               </option>
               {modelOptions.map((opt) => (
                 <option key={opt.key} value={opt.key}>

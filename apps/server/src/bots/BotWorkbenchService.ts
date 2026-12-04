@@ -320,10 +320,17 @@ export const layer = Layer.effect(
         }
       }
 
+      const driverPriority = new Map<string, number>([
+        ["antigravity", 0],
+        ["codex", 1],
+        ["claudeAgent", 2],
+        ["deepseek", 3],
+        ["grok", 4],
+      ]);
       const candidates = [...enabledInstances].toSorted((a, b) => {
-        if (a.driverKind === "deepseek" && b.driverKind !== "deepseek") return -1;
-        if (b.driverKind === "deepseek" && a.driverKind !== "deepseek") return 1;
-        return 0;
+        const rankA = driverPriority.get(a.driverKind) ?? 10;
+        const rankB = driverPriority.get(b.driverKind) ?? 10;
+        return rankA - rankB;
       });
 
       for (const inst of candidates) {

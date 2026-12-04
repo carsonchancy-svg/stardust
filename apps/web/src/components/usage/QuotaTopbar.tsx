@@ -908,9 +908,6 @@ export function QuotaTopbar() {
       document.removeEventListener("visibilitychange", tick);
     };
   }, [autoRefresh]);
-  // Until some login reports a quota (fresh install, nothing signed in, or no readable limits),
-  // an empty "Remaining quota" pill is only clutter.
-  if (!accounts.some((account) => (account.limits?.windows.length ?? 0) > 0)) return null;
   return (
     <div className={styles["quota-topbar-host"]}>
       <QuotaTopbarView

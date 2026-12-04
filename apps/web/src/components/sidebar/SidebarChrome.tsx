@@ -393,6 +393,33 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
   );
 });
 
+export function SidebarBotWorkbenchNavItem() {
+  const uiText = useUiText();
+  const navigate = useNavigate();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const isOnBots = useLocation({
+    select: (location) => location.pathname === "/bots" || location.pathname.startsWith("/bots/"),
+  });
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        data-testid="sidebar-bot-workbench"
+        isActive={isOnBots}
+        onClick={() => {
+          if (isMobile) setOpenMobile(false);
+          void navigate({ to: "/bots" });
+        }}
+      >
+        <BotIcon />
+        <span className="flex-1 truncate font-medium">{uiText("Bot Workbench")}</span>
+        <Badge size="sm" variant="secondary">
+          {uiText("DS / Grok")}
+        </Badge>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
 export const SidebarChromeFooter = memo(function SidebarChromeFooter({
   archiveSlot,
 }: {
